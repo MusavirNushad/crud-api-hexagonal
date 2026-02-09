@@ -1,0 +1,12 @@
+server:
+  port: :8080
+
+database:
+  user: root
+  password: ""
+  host: localhost
+  port: 3306
+  dbname: crud_api
+
+jwt:
+  secret_key: crud_api_xyz_123
