@@ -19,9 +19,20 @@ func NewOrderRepository(db *sql.DB) *OrderRepository {
 }
 
 
-func (r *OrderRepository) Save(ctx context.Context, order *domain.Order) error {
-	// Save order
-	_, err := r.db.ExecContext(
+func (r *OrderRepository) Save(ctx context.Context, order *domain.Order) (err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+
+	// Insert order
+	_, err = tx.ExecContext(
 		ctx,
 		`INSERT INTO orders (id, status, street, city, house_no)
 		 VALUES (?, ?, ?, ?, ?)`,
@@ -35,9 +46,9 @@ func (r *OrderRepository) Save(ctx context.Context, order *domain.Order) error {
 		return err
 	}
 
-	// Save line items
+	// Insert order items
 	for _, item := range order.Items() {
-		_, err := r.db.ExecContext(
+		_, err = tx.ExecContext(
 			ctx,
 			`INSERT INTO order_items (order_id, product_id, quantity, price)
 			 VALUES (?, ?, ?, ?)`,
@@ -51,8 +62,11 @@ func (r *OrderRepository) Save(ctx context.Context, order *domain.Order) error {
 		}
 	}
 
-	return nil
+	// Commit transaction
+	err = tx.Commit()
+	return err
 }
+
 
 func (r *OrderRepository) UpdateStatus(ctx context.Context, order *domain.Order) error {
 	_, err := r.db.ExecContext(

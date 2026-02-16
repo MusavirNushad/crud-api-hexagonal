@@ -28,6 +28,12 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
+	// Validate request
+	if err := req.ValidateOrder(); err != nil {
+		http.Error(w, "Validation error: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	
 	order, err := req.MapToDomain()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -128,6 +134,8 @@ func (h *OrderHandler) ShipOrder(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+
+
 func (h *OrderHandler) ChangeAddress(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	vars := mux.Vars(r)
@@ -142,6 +150,12 @@ func (h *OrderHandler) ChangeAddress(w http.ResponseWriter, r *http.Request) {
 	err := serializer.Read(r, &req)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	
+	// Validate request
+	if err := req.ValidateAddress(); err != nil {
+		http.Error(w, "Validation error: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	

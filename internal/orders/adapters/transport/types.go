@@ -1,7 +1,11 @@
 package transport
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/MusavirNushad/crud_api_hex/internal/orders/domain"
+	validation "github.com/go-ozzo/ozzo-validation/v4"
 )
 
 // OrderResponseDTO represents an order in the response
@@ -42,11 +46,11 @@ type LineItemDTO struct {
 
 // CreateOrderRequest is the request to create an order
 type CreateOrderRequest struct {
-	ID    string             `json:"id"`
-	Items []CreateLineItem   `json:"items"`
-	Street    string             `json:"street"`
-	City      string             `json:"city"`
-	HouseNo   string             `json:"house_no"`
+	ID      string           `json:"id"`
+	Items   []CreateLineItem `json:"items"`
+	Street  string           `json:"street"`
+	City    string           `json:"city"`
+	HouseNo string           `json:"house_no"`
 }
 
 // CreateLineItem represents a line item in the create request
@@ -109,3 +113,77 @@ type ChangeAddressRequest struct {
 func (c *ChangeAddressRequest) MapToDomain() (domain.Address, error) {
 	return domain.NewAddress(c.Street, c.City, c.HouseNo)
 }
+
+
+// Validate performs validation on CreateOrderRequest using Ozzo validation
+func (c *CreateOrderRequest) ValidateOrder() error {
+	err := validation.ValidateStruct(c,
+		validation.Field(&c.ID,
+			validation.Required,
+		),
+
+		validation.Field(&c.Street,
+			validation.Required,
+			validation.Length(3, 255),
+		),
+
+		validation.Field(&c.City,
+			validation.Required,
+			validation.Length(3, 100),
+		),
+
+		validation.Field(&c.HouseNo,
+			validation.Required,
+			validation.Length(1, 50),
+		),
+
+		validation.Field(&c.Items,
+			validation.Required,
+			validation.By(func(value interface{}) error {
+				items, ok := value.([]CreateLineItem)
+				if !ok {
+					return errors.New("invalid items format")
+				}
+				if len(items) == 0 {
+					return errors.New("at least one item is required")
+				}
+				return nil
+			}),
+		),
+	)
+
+	if err != nil {
+		return err
+	}
+
+	// validate each line item
+	for i, item := range c.Items {
+		if err := item.ValidateOrderItem(); err != nil {
+			return fmt.Errorf("invalid item at index %d: %w", i, err)
+		}
+	}
+
+	return nil
+}
+
+
+
+// Validate performs validation on CreateLineItem using Ozzo validation
+func (c *CreateLineItem) ValidateOrderItem() error {
+	return validation.ValidateStruct(c,
+		validation.Field(&c.ProductID, validation.Required),
+		validation.Field(&c.Quantity, validation.Required, validation.Min(1)),
+		validation.Field(&c.Price, validation.Required, validation.Min(int64(1))),
+	)
+}
+
+
+// Validate performs validation on ChangeAddressRequest using Ozzo validation
+func (c *ChangeAddressRequest) ValidateAddress() error {
+	return validation.ValidateStruct(c,
+		validation.Field(&c.Street, validation.Required, validation.Length(3, 255)),
+		validation.Field(&c.City, validation.Required, validation.Length(3, 100)),
+		validation.Field(&c.HouseNo, validation.Required, validation.Length(1, 50)),
+	)
+}
+
